@@ -46,8 +46,10 @@ class DocumentSignController extends Controller
     {
         $this->authorize('tempelSignature', $document);
         $assetConfiguration = PersonalSignatureAssets::forUser(request()->user());
+        $assetUrls = collect($assetConfiguration['assets'])
+            ->map(fn (string $asset): string => route('dashboard.documents.signature-assets.show', [$document, $asset]));
 
-        return view('dashboard.documents.tempel', compact('document', 'assetConfiguration'));
+        return view('dashboard.documents.tempel', compact('document', 'assetConfiguration', 'assetUrls'));
     }
 
     public function storeTempel(Request $request, Document $document, DocumentSigningService $workflow): RedirectResponse

@@ -105,8 +105,10 @@ class DocumentPolicy
 
     public function tempelSignature(User $user, Document $document): bool
     {
-        return $user->hasRole('ktt')
-            && PersonalSignatureAssets::supports($user)
+        $configuration = PersonalSignatureAssets::forUser($user);
+
+        return $configuration !== null
+            && $user->hasRole($configuration['role'])
             && $this->sign($user, $document);
     }
 

@@ -131,10 +131,12 @@
                 <span class="text">Tanda Tangan {{ $assetConfiguration['owner'] }}</span>
             </button>
 
+            @isset($assetConfiguration['assets']['paraf'])
             <button type="button" class="btn btn-outline-info btn-icon-split" id="addParaf">
                 <span class="icon text-info"><i class="fas fa-pen-nib"></i></span>
                 <span class="text">Paraf {{ $assetConfiguration['owner'] }}</span>
             </button>
+            @endisset
         </div>
     </div>
 
@@ -165,10 +167,7 @@
 
 <script>
 (() => {
-    const ASSETS = {
-        sign: @json(route('dashboard.documents.signature-assets.show', [$document, $assetConfiguration['assets']['sign']])),
-        paraf: @json(route('dashboard.documents.signature-assets.show', [$document, $assetConfiguration['assets']['paraf']]))
-    };
+    const ASSETS = @json($assetUrls);
 
     const url = "{{ route('dashboard.documents.preview', $document) }}";
     const pdfCanvas = document.getElementById('pdfCanvas');
@@ -306,7 +305,7 @@
         probe.src = source;
     }
     document.getElementById('addSign').addEventListener('click', () => addStamp('sign'));
-    document.getElementById('addParaf').addEventListener('click', () => addStamp('paraf'));
+    document.getElementById('addParaf')?.addEventListener('click', () => addStamp('paraf'));
     function deselectAll() {
         document.querySelectorAll('.stamp-wrap').forEach(el => el.classList.remove('selected'));
         activeWrapper = null;

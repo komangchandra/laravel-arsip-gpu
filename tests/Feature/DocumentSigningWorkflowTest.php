@@ -239,6 +239,59 @@ it('offers Arif only his personal assets and accepts sign and paraf in one submi
     Storage::disk('documents')->assertMissing('documents/original-paraf.pdf');
 });
 
+it('lets Dawud use only his sign asset as the active sr-staff signer', function () {
+    $image = file_get_contents(storage_path('app/private/signature-assets/sign-dawud.png'));
+    Storage::fake('documents');
+    Storage::fake('signature-assets');
+    Role::findOrCreate('sr-staff', 'web');
+    $uploader = User::factory()->create();
+    $dawud = User::factory()->create(['email' => 'mineplan@gorbyputrautama.com']);
+    $dawud->assignRole('sr-staff');
+    $category = Category::create(['name' => 'Dawud signing', 'description' => '-']);
+    $document = Document::factory()->for($uploader, 'creator')->create([
+        'category_id' => $category->id,
+        'file_path' => 'documents/dawud-original.pdf',
+    ]);
+    Storage::disk('documents')->makeDirectory('documents');
+    $pdf = new FPDF;
+    $pdf->AddPage();
+    $pdf->Output('F', Storage::disk('documents')->path($document->file_path));
+    Storage::disk('signature-assets')->put('sign-dawud.png', $image);
+    $service = app(DocumentSigningService::class);
+    $service->updateRouting($document, $uploader, [$dawud->id]);
+    $service->start($document);
+
+    $this->actingAs($dawud)->get(route('dashboard.documents.tempel', $document))
+        ->assertOk()
+        ->assertSee('Tanda Tangan Dawud')
+        ->assertSee('sign-dawud.png')
+        ->assertDontSee('id="addParaf"', false)
+        ->assertDontSee('sign-wahyu.png');
+    $this->get(route('dashboard.documents.signature-assets.show', [$document, 'sign-dawud.png']))
+        ->assertOk()
+        ->assertHeader('content-type', 'image/png');
+    $this->get(route('dashboard.documents.signature-assets.show', [$document, 'sign-arif.png']))
+        ->assertNotFound();
+
+    $placement = ['type' => 'paraf', 'x_ratio' => 0.1, 'y_ratio' => 0.1,
+        'width_ratio' => 0.2, 'height_ratio' => 0.1, 'rotation' => 0];
+    $this->post(route('dashboard.documents.tempel.store', $document), [
+        'stamps' => json_encode([1 => [$placement]]),
+    ])->assertSessionHasErrors('stamps.1.0.type');
+    expect($document->fresh()->file_path)->toBe('documents/dawud-original.pdf');
+
+    $placement['type'] = 'sign';
+    $this->post(route('dashboard.documents.tempel.store', $document), [
+        'stamps' => json_encode([1 => [$placement]]),
+    ])->assertRedirect(route('dashboard.signing-inbox.index'));
+    expect($document->fresh()->status)->toBe(DocumentStatus::Signed)
+        ->and($document->signedBy()->count())->toBe(1);
+    Storage::disk('documents')->assertExists($document->fresh()->file_path);
+    Storage::disk('documents')->assertMissing('documents/dawud-original.pdf');
+    $this->get(route('dashboard.documents.signature-assets.show', [$document, 'sign-dawud.png']))
+        ->assertForbidden();
+});
+
 it('rejects legacy and foreign asset identifiers without changing the document', function () {
     Storage::fake('documents');
     Storage::fake('signature-assets');

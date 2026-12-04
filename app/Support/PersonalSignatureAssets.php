@@ -6,10 +6,11 @@ use App\Models\User;
 
 final class PersonalSignatureAssets
 {
-    /** @var array<string, array{owner: string, assets: array{sign: string, paraf: string}}> */
+    /** @var array<string, array{owner: string, role: string, assets: array{sign: string, paraf?: string}}> */
     private const USERS = [
         'ananda.wahyu@gorbyputrautama.com' => [
             'owner' => 'Wahyu',
+            'role' => 'ktt',
             'assets' => [
                 'sign' => 'sign-wahyu.png',
                 'paraf' => 'paraf-wahyu.png',
@@ -17,14 +18,22 @@ final class PersonalSignatureAssets
         ],
         'arif.rahman@gorbyputrautama.com' => [
             'owner' => 'Arif',
+            'role' => 'ktt',
             'assets' => [
                 'sign' => 'sign-arif.png',
                 'paraf' => 'paraf-arif.png',
             ],
         ],
+        'mineplan@gorbyputrautama.com' => [
+            'owner' => 'Dawud',
+            'role' => 'sr-staff',
+            'assets' => [
+                'sign' => 'sign-dawud.png',
+            ],
+        ],
     ];
 
-    /** @return array{owner: string, assets: array{sign: string, paraf: string}}|null */
+    /** @return array{owner: string, role: string, assets: array{sign: string, paraf?: string}}|null */
     public static function forUser(User $user): ?array
     {
         return self::USERS[strtolower(trim($user->email))] ?? null;
