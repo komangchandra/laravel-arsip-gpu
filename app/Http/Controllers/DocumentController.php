@@ -10,6 +10,7 @@ use App\Services\DocumentSigningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 use setasign\Fpdi\Fpdi;
 use setasign\Fpdi\PdfParser\CrossReference\CrossReferenceException;
@@ -63,6 +64,7 @@ class DocumentController extends Controller
     {
         $this->authorize('create', Document::class);
         $categories = Category::query()
+            ->accessibleTo($request->user())
             ->when(
                 strcasecmp($request->user()->email, 'didik.arifianto@karimatamultiprima.com') === 0,
                 fn ($query) => $query->where('name', '!=', 'BA Hauling')
@@ -81,7 +83,7 @@ class DocumentController extends Controller
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'file_path' => 'required|file|mimes:pdf,doc,docx',
-            'category_id' => 'nullable|exists:categories,id',
+            'category_id' => $this->categoryRules($request),
         ]);
 
         $uploadedFile = $request->file('file_path');
@@ -119,11 +121,11 @@ class DocumentController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Document $document)
+    public function edit(Request $request, Document $document)
     {
         $this->authorize('update', $document);
         $document->load('signRoutes.signer');
-        $categories = Category::all();
+        $categories = Category::query()->accessibleTo($request->user())->get();
 
         return view('dashboard.documents.edit', compact(['document', 'categories']));
     }
@@ -137,7 +139,7 @@ class DocumentController extends Controller
         $workflowLocked = $document->routing_started_at !== null;
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'category_id' => 'nullable|exists:categories,id',
+            'category_id' => $this->categoryRules($request),
             'file_path' => [$workflowLocked ? 'prohibited' : 'nullable', 'file', 'mimes:pdf,doc,docx'],
             'status' => [$workflowLocked ? 'prohibited' : 'required', 'string'],
             'action' => ['nullable', 'in:save,request_revision'],
@@ -310,6 +312,12 @@ class DocumentController extends Controller
             return back()->with('error', 'Tidak ada stampel untuk disimpan.');
         }
 
+        validator(['stamps' => $stampsData], [
+            'stamps' => ['array'],
+            'stamps.*' => ['array'],
+            'stamps.*.*.type' => ['required', 'in:gpu,ge,kmp'],
+        ])->validate();
+
         $original = Storage::disk('documents')->path($document->file_path);
 
         $this->ensurePdfIsFpdiCompatible($original);
@@ -326,7 +334,7 @@ class DocumentController extends Controller
             // Jika ada stempel di halaman ini
             if (isset($stampsData[$page])) {
                 foreach ($stampsData[$page] as $s) {
-                    $type = $s['type']; // "gpu" atau "ge"
+                    $type = $s['type']; // "gpu", "ge", atau "kmp"
                     $stampPath = Storage::disk('signature-assets')->path("stampel-$type.png");
                     if (! file_exists($stampPath)) {
                         continue;
@@ -566,6 +574,18 @@ class DocumentController extends Controller
                 @unlink($temporaryPath);
             }
         }
+    }
+
+    private function categoryRules(Request $request): array
+    {
+        return [
+            $request->user()->isKmp() ? 'required' : 'nullable',
+            Rule::exists('categories', 'id')->where(function ($query) use ($request) {
+                if ($request->user()->isKmp()) {
+                    $query->whereRaw('LOWER(name) LIKE ?', ['%kmp%']);
+                }
+            }),
+        ];
     }
 
     private function ghostscriptBinary(): string

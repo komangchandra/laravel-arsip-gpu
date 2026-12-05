@@ -134,6 +134,11 @@
                 <span class="icon text-white-50"><i class="fas fa-stamp"></i></span>
                 <span class="text">Stampel GE</span>
             </button>
+
+            <button type="button" class="btn btn-info btn-icon-split" id="addStampKmp">
+                <span class="icon text-white-50"><i class="fas fa-stamp"></i></span>
+                <span class="text">Stampel KMP</span>
+            </button>
         </div>
     </div>
 
@@ -164,9 +169,10 @@
 
 <script>
 (() => {
-    // ----- CONFIG: use your public images paths -----
     const STAMP_GPU = "{{ route('dashboard.documents.signature-assets.show', [$document, 'stampel-gpu.png']) }}";
     const STAMP_GE  = "{{ route('dashboard.documents.signature-assets.show', [$document, 'stampel-ge.png']) }}";
+    const STAMP_KMP = "{{ route('dashboard.documents.signature-assets.show', [$document, 'stampel-kmp.png']) }}";
+    const STAMP_ASSETS = { gpu: STAMP_GPU, ge: STAMP_GE, kmp: STAMP_KMP };
 
     const url = "{{ route('dashboard.documents.preview', $document) }}";
     const pdfCanvas = document.getElementById('pdfCanvas');
@@ -236,7 +242,7 @@
         const img = document.createElement('img');
         img.className = 'stamp-img';
         img.draggable = false;
-        img.src = stObj.type === 'gpu' ? STAMP_GPU : STAMP_GE;
+        img.src = STAMP_ASSETS[stObj.type];
         wrap.appendChild(img);
 
         // rotate handle (top center)
@@ -269,10 +275,18 @@
             stampContainer.appendChild(wrap);
         });
     }
-    function addStamp(type) {
+    async function addStamp(type) {
+        const image = new Image();
+        image.src = STAMP_ASSETS[type];
+        try {
+            await image.decode();
+        } catch {
+            alert('Gagal memuat aset stempel.');
+            return;
+        }
         ensurePageArray(pageNum);
         const defaultW = Math.min(160, Math.round(pdfCanvas.width * 0.25));
-        const aspect = (type==='gpu') ? (185/783) : (72/268);
+        const aspect = image.naturalHeight / image.naturalWidth;
         const defaultH = Math.round(defaultW * aspect);
 
         const stObj = {
@@ -292,6 +306,7 @@
     }
     document.getElementById('addStampGpu').addEventListener('click', () => addStamp('gpu'));
     document.getElementById('addStampGe').addEventListener('click', () => addStamp('ge'));
+    document.getElementById('addStampKmp').addEventListener('click', () => addStamp('kmp'));
     function deselectAll() {
         document.querySelectorAll('.stamp-wrap').forEach(el => el.classList.remove('selected'));
         activeWrapper = null;

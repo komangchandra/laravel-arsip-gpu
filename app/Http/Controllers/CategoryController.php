@@ -10,9 +10,9 @@ class CategoryController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $categories = Category::all();
+        $categories = Category::query()->accessibleTo($request->user())->get();
 
         return view('dashboard.categories.index', compact('categories'));
     }
@@ -54,8 +54,10 @@ class CategoryController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Category $category)
+    public function edit(Request $request, Category $category)
     {
+        abort_unless($category->isAccessibleTo($request->user()), 403);
+
         return view('dashboard.categories.edit', compact('category'));
     }
 
@@ -64,6 +66,8 @@ class CategoryController extends Controller
      */
     public function update(Request $request, Category $category)
     {
+        abort_unless($category->isAccessibleTo($request->user()), 403);
+
         $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'string|max:255',
@@ -80,8 +84,10 @@ class CategoryController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Category $category)
+    public function destroy(Request $request, Category $category)
     {
+        abort_unless($category->isAccessibleTo($request->user()), 403);
+
         $category->delete();
 
         return redirect()->route('dashboard.categories.index')->with('success', 'Kategori berhasil dihapus.');

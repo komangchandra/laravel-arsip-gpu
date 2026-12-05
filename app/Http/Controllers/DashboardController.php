@@ -16,7 +16,7 @@ class DashboardController extends Controller
         | 1. Total Document Yang Sudah Arsip
         |--------------------------------------------------------------------------
         */
-        $documents = Document::where('status', 'archived')->count();
+        $documents = Document::query()->accessibleTo(Auth::user())->where('status', 'archived')->count();
 
         /*
         |--------------------------------------------------------------------------
@@ -24,7 +24,7 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
         $monthStart = now()->startOfMonth();
-        $fullThisMonth = Document::query()->routingCompleted()
+        $fullThisMonth = Document::query()->accessibleTo(Auth::user())->routingCompleted()
             ->whereIn('status', ['signed', 'stamped', 'archived'])
             ->where('signing_completed_at', '>=', $monthStart)
             ->where('signing_completed_at', '<', $monthStart->copy()->addMonth())
@@ -35,14 +35,14 @@ class DashboardController extends Controller
         | 3. Total Dokumen yang saya upload (created_by = user)
         |--------------------------------------------------------------------------
         */
-        $myDocuments = Document::where('created_by', $userId)->count();
+        $myDocuments = Document::query()->accessibleTo(Auth::user())->where('created_by', $userId)->count();
 
         /*
         |--------------------------------------------------------------------------
         | 4. Baru diupload hari ini
         |--------------------------------------------------------------------------
         */
-        $recentActivities = Document::where('status', 'uploaded')
+        $recentActivities = Document::query()->accessibleTo(Auth::user())->where('status', 'uploaded')
             ->whereDate('created_at', now())
             ->orderBy('created_at', 'desc')
             ->get();

@@ -44,7 +44,7 @@ class DocumentFileController extends Controller
 
     public function signatureAsset(Document $document, string $asset): BinaryFileResponse
     {
-        $stampAssets = ['stampel-gpu.png', 'stampel-ge.png'];
+        $stampAssets = ['stampel-gpu.png', 'stampel-ge.png', 'stampel-kmp.png'];
 
         if (in_array($asset, $stampAssets, true)) {
             $this->authorize('stamp', $document);

@@ -31,6 +31,34 @@ final class PersonalSignatureAssets
                 'sign' => 'sign-dawud.png',
             ],
         ],
+        'ahjab.amarullah@karimatamultiprima.com' => [
+            'owner' => 'Ahjab',
+            'role' => 'sr-staff',
+            'assets' => [
+                'sign' => 'sign-ahjab.png',
+            ],
+        ],
+        'mine.manager@karimatamultiprima.com' => [
+            'owner' => 'Agus',
+            'role' => 'sr-staff',
+            'assets' => [
+                'sign' => 'sign-agus.png',
+            ],
+        ],
+        'alexander.batubara@karimatamultiprima.com' => [
+            'owner' => 'Alex',
+            'role' => 'sr-staff',
+            'assets' => [
+                'sign' => 'sign-alex.png',
+            ],
+        ],
+        'hra.manager@karimatamultiprima.com' => [
+            'owner' => 'Syaroni',
+            'role' => 'sr-staff',
+            'assets' => [
+                'sign' => 'sign-syaroni.png',
+            ],
+        ],
     ];
 
     /** @return array{owner: string, role: string, assets: array{sign: string, paraf?: string}}|null */

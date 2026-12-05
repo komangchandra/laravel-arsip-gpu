@@ -95,8 +95,8 @@ class Document extends Model
 
     public function scopeAccessibleTo(Builder $query, User $user): Builder
     {
-        // Progress dan metadata dokumen transparan untuk seluruh user terautentikasi.
-        // Akses isi file tetap diputuskan secara terpisah oleh DocumentPolicy.
-        return $query;
+        return $query->when($user->isKmp(), fn (Builder $query) => $query->whereHas(
+            'category', fn (Builder $categories) => $categories->accessibleTo($user)
+        ));
     }
 }

@@ -11,6 +11,18 @@ use App\Support\PersonalSignatureAssets;
 
 class DocumentPolicy
 {
+    public function before(User $user, string $ability, mixed ...$arguments): ?bool
+    {
+        $document = $arguments[0] ?? null;
+
+        if ($user->isKmp() && $document instanceof Document
+            && ! ($document->category?->isAccessibleTo($user) ?? false)) {
+            return false;
+        }
+
+        return null;
+    }
+
     public function viewAny(User $user): bool
     {
         return true;

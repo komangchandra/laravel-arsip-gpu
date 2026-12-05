@@ -57,6 +57,11 @@ class User extends Authenticatable
 
     }
 
+    public function isKmp(): bool
+    {
+        return strcasecmp(trim((string) $this->jabatan), 'KMP') === 0;
+    }
+
     public function approvals()
     {
         return $this->hasMany(DocumentApproval::class);
