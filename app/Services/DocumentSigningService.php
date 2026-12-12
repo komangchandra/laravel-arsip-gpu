@@ -83,6 +83,9 @@ class DocumentSigningService
                     'current_sign_route_id' => null,
                     'signing_completed_at' => now(),
                 ]);
+                if (Document::query()->whereKey($locked->id)->routingCompleted()->exists()) {
+                    app(DocumentEmailService::class)->record($locked, 'full_sign');
+                }
             }
 
             return $oldPath;
@@ -94,7 +97,7 @@ class DocumentSigningService
         DB::transaction(function () use ($document, $signer, $notes): void {
             $locked = Document::query()->lockForUpdate()->findOrFail($document->id);
             $route = $locked->signRoutes()->whereKey($locked->current_sign_route_id)->lockForUpdate()->first();
-            if (! $route || $route->user_id !== $signer->id || $route->status !== SignRouteStatus::Active) {
+            if ($locked->status !== DocumentStatus::WaitingForSignatures || ! $route || $route->user_id !== $signer->id || $route->status !== SignRouteStatus::Active) {
                 abort(403);
             }
             $route->update([
@@ -103,7 +106,7 @@ class DocumentSigningService
                 'notes' => $notes,
             ]);
             $locked->signRoutes()->where('status', SignRouteStatus::Pending)->update(['status' => SignRouteStatus::Cancelled]);
-            $this->updateRevisionDocument($locked, ['current_sign_route_id' => null]);
+            $this->updateRevisionDocument($locked, ['current_sign_route_id' => null], $signer, $notes);
         });
     }
 
@@ -116,9 +119,9 @@ class DocumentSigningService
         });
     }
 
-    public function markNeedsRevision(Document $document): void
+    public function markNeedsRevision(Document $document, ?User $actor = null): void
     {
-        DB::transaction(function () use ($document): void {
+        DB::transaction(function () use ($document, $actor): void {
             $locked = Document::query()->lockForUpdate()->findOrFail($document->id);
 
             if (! in_array($locked->status, [DocumentStatus::Routing, DocumentStatus::WaitingForSignatures], true)) {
@@ -131,11 +134,24 @@ class DocumentSigningService
                 ->whereIn('status', [SignRouteStatus::Pending, SignRouteStatus::Active])
                 ->update(['status' => SignRouteStatus::Cancelled]);
 
-            $this->updateRevisionDocument($locked, ['current_sign_route_id' => null]);
+            $this->updateRevisionDocument($locked, ['current_sign_route_id' => null], $actor);
         });
     }
 
-    public function updateRevisionDocument(Document $document, array $attributes = []): void
+    public function updateRevisionDocument(Document $document, array $attributes = [], ?User $actor = null, ?string $notes = null): void
+    {
+        DB::transaction(function () use ($document, $attributes, $actor, $notes): void {
+            $locked = Document::query()->lockForUpdate()->findOrFail($document->id);
+            $wasRevision = $locked->status === DocumentStatus::NeedsRevision;
+            $this->applyRevisionDocument($locked, $attributes);
+            if (! $wasRevision) {
+                app(DocumentEmailService::class)->record($locked, 'needs_revision', $actor, $notes);
+            }
+            $document->refresh();
+        });
+    }
+
+    private function applyRevisionDocument(Document $document, array $attributes): void
     {
         $oldPath = $attributes['file_path'] ?? $document->file_path;
         $disk = Storage::disk('documents');

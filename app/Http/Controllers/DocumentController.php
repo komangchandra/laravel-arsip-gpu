@@ -163,13 +163,13 @@ class DocumentController extends Controller
         }
 
         if (($updates['status'] ?? null) === DocumentStatus::NeedsRevision->value) {
-            $signingService->updateRevisionDocument($document, $updates);
+            $signingService->updateRevisionDocument($document, $updates, $request->user());
         } else {
             $document->update($updates);
         }
 
         if ($request->input('action') === 'request_revision') {
-            $signingService->markNeedsRevision($document);
+            $signingService->markNeedsRevision($document, $request->user());
         }
 
         // Tambahkan user ke pivot checked_by
