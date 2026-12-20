@@ -55,6 +55,7 @@ class DocumentSigningService
                 'routing_started_at' => now(),
                 'current_sign_route_id' => $first->id,
             ]);
+            app(DocumentEmailService::class)->recordSigningTurn($locked, $first);
         });
     }
 
@@ -76,6 +77,7 @@ class DocumentSigningService
             if ($next) {
                 $next->update(['status' => SignRouteStatus::Active, 'activated_at' => now()]);
                 $locked->update(['file_path' => $newPath, 'current_sign_route_id' => $next->id]);
+                app(DocumentEmailService::class)->recordSigningTurn($locked, $next);
             } else {
                 $locked->update([
                     'file_path' => $newPath,

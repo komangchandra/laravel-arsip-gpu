@@ -21,9 +21,15 @@ class DispatchDocumentEmails extends Command
             return self::SUCCESS;
         }
 
+        if (! config('document_notifications.signing_turn_enabled')) {
+            DocumentEmailEvent::where('type', 'signature_requested')->where('status', 'pending')
+                ->update(['status' => 'skipped', 'reason' => 'signing_turn_disabled']);
+        }
+
         if ($id = $this->option('retry')) {
             $event = DocumentEmailEvent::find($id);
-            if (! $event || $event->status !== 'failed' || ! config('document_notifications.enabled')) {
+            if (! $event || $event->status !== 'failed'
+                || ($event->type === 'signature_requested' && ! config('document_notifications.signing_turn_enabled'))) {
                 $this->error('ID harus menunjuk kejadian gagal dan notifikasi harus aktif.');
 
                 return self::FAILURE;

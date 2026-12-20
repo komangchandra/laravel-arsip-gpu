@@ -18,7 +18,8 @@ beforeEach(function () {
     Queue::fake();
     Storage::fake('documents');
     Storage::fake('public');
-    config(['document_notifications.enabled' => true]);
+    // This suite isolates uploader notifications; turn notifications have their own suite.
+    config(['document_notifications.enabled' => true, 'document_notifications.signing_turn_enabled' => false]);
 });
 
 function emailRouting(int $signers = 1): array

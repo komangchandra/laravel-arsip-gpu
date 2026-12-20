@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Enums\DocumentStatus;
+use App\Enums\SignRouteStatus;
 use App\Models\Document;
 use App\Models\DocumentEmailEvent;
 use App\Models\User;
@@ -51,13 +53,26 @@ class SendDocumentWorkflowEmail implements ShouldBeUnique, ShouldQueue
             }
 
             $recipient = User::find($event->recipient_id);
-            $document = Document::find($event->document_id);
+            // Serialize turn checks with workflow transitions until delivery finishes.
+            $document = Document::query()->lockForUpdate()->find($event->document_id);
+            $signingTurn = $event->type === 'signature_requested';
             $reason = null;
             if (! config('document_notifications.enabled')) {
                 $reason = 'disabled';
+            } elseif ($signingTurn && ! config('document_notifications.signing_turn_enabled')) {
+                $reason = 'signing_turn_disabled';
             } elseif (! $recipient || ! filter_var($event->snapshot['email'], FILTER_VALIDATE_EMAIL)
                 || $recipient->email !== $event->snapshot['email']) {
                 $reason = 'recipient_unavailable_or_changed';
+            } elseif ($signingTurn) {
+                $route = $document?->signRoutes()->whereKey($event->sign_route_id)->first();
+                if (! $document || $document->status !== DocumentStatus::WaitingForSignatures
+                    || ! $route || $document->current_sign_route_id !== $route->id
+                    || $route->status !== SignRouteStatus::Active || $route->user_id !== $recipient->id) {
+                    $reason = 'signing_turn_expired';
+                } elseif (Gate::forUser($recipient)->denies('sign', $document)) {
+                    $reason = 'document_unavailable_or_forbidden';
+                }
             } elseif (! $document || $document->created_by !== $recipient->id
                 || Gate::forUser($recipient)->denies('view', $document)) {
                 $reason = 'document_unavailable_or_forbidden';
